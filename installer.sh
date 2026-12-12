@@ -4,7 +4,7 @@
 #   wget -q --no-check-certificate "https://raw.githubusercontent.com/cino1406/cino-iptv-pro/main/installer.sh" -O - | /bin/sh
 # ADRES = bu betiğin ve ipk dosyasının bulunduğu klasörün internet adresi.
 
-VERSION="1.5.47"
+VERSION="1.5.48"
 BASE_URL="${CINO_BASE_URL:-https://raw.githubusercontent.com/cino1406/cino-iptv-pro/main}"
 PACKAGE="enigma2-plugin-extensions-cinoiptvpro-atv-pli"
 IPK="${PACKAGE}_${VERSION}_all.ipk"
