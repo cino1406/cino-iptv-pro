@@ -79,7 +79,7 @@ if is_dreamos; then
         echo "HATA: Paket indirilemedi. İnternet bağlantısını ve adresi kontrol edin."
         exit 1
     fi
-    if [ "$(head -c 7 /tmp/cinoiptvpro_kurulum.deb)" != "!<arch>" ]; then
+    if [ "$(dd if=/tmp/cinoiptvpro_kurulum.deb bs=7 count=1 2>/dev/null)" != "!<arch>" ]; then
         rm -f /tmp/cinoiptvpro_kurulum.deb
         echo "HATA: İnen dosya geçerli bir .deb paketi değil."
         exit 1
