@@ -3,15 +3,23 @@
 # Kullanım (telnet / SSH):
 #   wget -q --no-check-certificate "https://raw.githubusercontent.com/cino1406/cino-iptv-pro/main/installer.sh" -O - | /bin/sh
 # DreamOS (Dreambox 2.5 / 2.6) -> FHD .deb paketi, diğer imajlar -> ATV/PLi .ipk paketi.
+#
+# DreamOS'ta sürüm seçimi (komutun sonuna eklenir):
+#   ... | /bin/sh                -> kurulu olan sürüm güncellenir; ilk kurulumda FHD
+#   ... | /bin/sh -s native      -> CiNo Native (yalnız Dreambox TWO, DreamOS 2.6)
+#   ... | /bin/sh -s fhd         -> FHD
+# Ayarlar, bağlantılar ve lisans her geçişte korunur.
 
 VERSION="1.5.48"
 FHD_VERSION="3.0.36"
+NATIVE_VERSION="2.0.56"
 BASE_URL="${CINO_BASE_URL:-https://raw.githubusercontent.com/cino1406/cino-iptv-pro/main}"
 PACKAGE="enigma2-plugin-extensions-cinoiptvpro-atv-pli"
 IPK="${PACKAGE}_${VERSION}_all.ipk"
 TMP_IPK="/tmp/${IPK}"
 FHD_PACKAGE="enigma2-plugin-extensions-cinoiptvprofhd"
-DEB="${FHD_PACKAGE}_${FHD_VERSION}_all.deb"
+NATIVE_PACKAGE="enigma2-plugin-extensions-cinoiptvpro-native"
+CHOICE=$(echo "${1:-}" | tr 'A-Z' 'a-z')
 
 download() {
     rm -f "$2"
@@ -47,10 +55,44 @@ is_dreamos() {
     return 1
 }
 
+deb_installed() {
+    dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q "install ok installed"
+}
+
+# CiNo Native motoru yalnız Dreambox TWO (aarch64, enigma2 4.5.1) için derlendi.
+native_supported() {
+    [ "$(cat /proc/stb/info/model 2>/dev/null)" = "two" ] || return 1
+    [ "$(uname -m 2>/dev/null)" = "aarch64" ] || return 1
+    case "$(dpkg-query -W -f='${Version}' enigma2 2>/dev/null)" in
+        4.5.1*) return 0 ;;
+    esac
+    return 1
+}
+
 # ---------------------------------------------------------------- DreamOS
 if is_dreamos; then
+    case "$CHOICE" in
+        ""|native|fhd) ;;
+        *) echo "HATA: Bilinmeyen seçenek '${1}'. Geçerli seçenekler: native, fhd"; exit 1 ;;
+    esac
+    if [ -z "$CHOICE" ]; then
+        if deb_installed "$NATIVE_PACKAGE"; then CHOICE=native; else CHOICE=fhd; fi
+    fi
+    if [ "$CHOICE" = "native" ] && ! native_supported; then
+        echo "> UYARI: CiNo Native yalnız Dreambox TWO (DreamOS 2.6) içindir; FHD kurulacak."
+        CHOICE=fhd
+    fi
+    if [ "$CHOICE" = "native" ]; then
+        TARGET_PACKAGE="$NATIVE_PACKAGE"; OTHER_PACKAGE="$FHD_PACKAGE"
+        TARGET_VERSION="$NATIVE_VERSION"; TARGET_NAME="Native"; NEED_KB=60000
+    else
+        TARGET_PACKAGE="$FHD_PACKAGE"; OTHER_PACKAGE="$NATIVE_PACKAGE"
+        TARGET_VERSION="$FHD_VERSION"; TARGET_NAME="FHD"; NEED_KB=40000
+    fi
+    DEB="${TARGET_PACKAGE}_${TARGET_VERSION}_all.deb"
+
     echo "=================================================="
-    echo "  CiNo IPTV PRO FHD ${FHD_VERSION} kurulumu (DreamOS)"
+    echo "  CiNo IPTV PRO ${TARGET_NAME} ${TARGET_VERSION} kurulumu (DreamOS)"
     echo "=================================================="
     [ -f /etc/os-release ] && . /etc/os-release && echo "> İmaj: ${PRETTY_NAME:-DreamOS}"
 
@@ -61,8 +103,8 @@ if is_dreamos; then
     fi
 
     FREE_KB=$(df -k / 2>/dev/null | awk 'NR==2 {print $4}')
-    if [ -n "$FREE_KB" ] && [ "$FREE_KB" -lt 40000 ]; then
-        echo "HATA: Flash'ta yeterli boş alan yok (en az 40 MB gerekli, boş: ${FREE_KB} KB)."
+    if [ -n "$FREE_KB" ] && [ "$FREE_KB" -lt "$NEED_KB" ]; then
+        echo "HATA: Flash'ta yeterli boş alan yok (en az $((NEED_KB / 1000)) MB gerekli, boş: ${FREE_KB} KB)."
         exit 1
     fi
     FREE_KB=$(df -k /tmp 2>/dev/null | awk 'NR==2 {print $4}')
@@ -71,8 +113,9 @@ if is_dreamos; then
         exit 1
     fi
 
-    OLD=$(dpkg-query -W -f='${Version}' "$FHD_PACKAGE" 2>/dev/null)
-    [ -n "$OLD" ] && echo "> Kurulu sürüm: ${OLD} (ayarlar ve bağlantılar korunur)"
+    if deb_installed "$TARGET_PACKAGE"; then
+        echo "> Kurulu sürüm: $(dpkg-query -W -f='${Version}' "$TARGET_PACKAGE" 2>/dev/null) (ayarlar ve bağlantılar korunur)"
+    fi
 
     echo "> Paket indiriliyor..."
     if ! download "${BASE_URL}/${DEB}" /tmp/cinoiptvpro_kurulum.deb; then
@@ -85,11 +128,17 @@ if is_dreamos; then
         exit 1
     fi
 
+    # Diğer sürüm kuruluysa önce o kaldırılır; ayarlar /etc/enigma2'de kalır.
+    if deb_installed "$OTHER_PACKAGE"; then
+        echo "> Kurulu diğer sürüm kaldırılıyor (ayarlar ve bağlantılar korunur)..."
+        dpkg -r "$OTHER_PACKAGE" >/dev/null 2>&1
+    fi
+
     echo "> Paket kuruluyor..."
     if ! dpkg -i /tmp/cinoiptvpro_kurulum.deb; then
         echo "> Eksik bağımlılıklar tamamlanıyor..."
         apt-get -f -y install
-        if ! dpkg -s "$FHD_PACKAGE" 2>/dev/null | grep -q "^Status: install ok installed"; then
+        if ! deb_installed "$TARGET_PACKAGE"; then
             rm -f /tmp/cinoiptvpro_kurulum.deb
             echo "HATA: Kurulum başarısız oldu."
             exit 1
@@ -98,7 +147,7 @@ if is_dreamos; then
     rm -f /tmp/cinoiptvpro_kurulum.deb
 
     echo "=================================================="
-    echo "  CiNo IPTV PRO FHD $(dpkg-query -W -f='${Version}' "$FHD_PACKAGE" 2>/dev/null) kuruldu."
+    echo "  CiNo IPTV PRO ${TARGET_NAME} $(dpkg-query -W -f='${Version}' "$TARGET_PACKAGE" 2>/dev/null) kuruldu."
     echo "  Enigma2 yeniden başlatılıyor..."
     echo "=================================================="
     restart_enigma2
