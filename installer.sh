@@ -55,6 +55,18 @@ is_dreamos() {
     return 1
 }
 
+# dpkg, imajın kendi eklentilerinden dosya listesi eksik olanlar için her
+# kurulumda "files list file ... missing" uyarısı yazar. Kurulumla ilgisi
+# yoktur; kullanıcı hata sanmasın diye bu satırlar gösterilmez.
+dpkg_quiet() {
+    LOG=/tmp/cinoiptvpro_dpkg.log
+    dpkg "$@" > "$LOG" 2>&1
+    RC=$?
+    grep -v "files list file for package" "$LOG"
+    rm -f "$LOG"
+    return $RC
+}
+
 deb_installed() {
     dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q "install ok installed"
 }
@@ -135,7 +147,7 @@ if is_dreamos; then
     fi
 
     echo "> Paket kuruluyor..."
-    if ! dpkg -i /tmp/cinoiptvpro_kurulum.deb; then
+    if ! dpkg_quiet -i /tmp/cinoiptvpro_kurulum.deb; then
         echo "> Eksik bağımlılıklar tamamlanıyor..."
         apt-get -f -y install
         if ! deb_installed "$TARGET_PACKAGE"; then
