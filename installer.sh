@@ -10,7 +10,7 @@
 #   ... | /bin/sh -s fhd         -> FHD
 # Ayarlar, bağlantılar ve lisans her geçişte korunur.
 
-VERSION="1.5.50"
+VERSION="1.5.51"
 FHD_VERSION="3.0.40"
 NATIVE_VERSION="2.0.60"
 BASE_URL="${CINO_BASE_URL:-https://raw.githubusercontent.com/cino1406/cino-iptv-pro/main}"
