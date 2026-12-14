@@ -5,7 +5,7 @@
 # DreamOS (Dreambox 2.5 / 2.6) -> FHD .deb paketi, diğer imajlar -> ATV/PLi .ipk paketi.
 
 VERSION="1.5.48"
-FHD_VERSION="3.0.35"
+FHD_VERSION="3.0.36"
 BASE_URL="${CINO_BASE_URL:-https://raw.githubusercontent.com/cino1406/cino-iptv-pro/main}"
 PACKAGE="enigma2-plugin-extensions-cinoiptvpro-atv-pli"
 IPK="${PACKAGE}_${VERSION}_all.ipk"
