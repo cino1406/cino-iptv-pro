@@ -5,7 +5,7 @@
 # DreamOS (Dreambox 2.5 / 2.6) -> FHD .deb paketi, diğer imajlar -> ATV/PLi .ipk paketi.
 #
 # DreamOS'ta sürüm seçimi (komutun sonuna eklenir):
-#   ... | /bin/sh                -> kurulu olan sürüm güncellenir; ilk kurulumda FHD
+#   ... | /bin/sh                -> FHD (native kuruluysa kaldırılıp FHD kurulur)
 #   ... | /bin/sh -s native      -> CiNo Native (yalnız Dreambox TWO, DreamOS 2.6)
 #   ... | /bin/sh -s fhd         -> FHD
 # Ayarlar, bağlantılar ve lisans her geçişte korunur.
@@ -87,9 +87,8 @@ if is_dreamos; then
         ""|native|fhd) ;;
         *) echo "HATA: Bilinmeyen seçenek '${1}'. Geçerli seçenekler: native, fhd"; exit 1 ;;
     esac
-    if [ -z "$CHOICE" ]; then
-        if deb_installed "$NATIVE_PACKAGE"; then CHOICE=native; else CHOICE=fhd; fi
-    fi
+    # Seçeneksiz komut her zaman FHD kurar; native yalnız "-s native" ile.
+    [ -z "$CHOICE" ] && CHOICE=fhd
     if [ "$CHOICE" = "native" ] && ! native_supported; then
         echo "> UYARI: CiNo Native yalnız Dreambox TWO (DreamOS 2.6) içindir; FHD kurulacak."
         CHOICE=fhd
