@@ -11,8 +11,8 @@
 # Ayarlar, bağlantılar ve lisans her geçişte korunur.
 
 VERSION="1.5.52"
-FHD_VERSION="3.0.41"
-NATIVE_VERSION="2.0.61"
+FHD_VERSION="3.0.42"
+NATIVE_VERSION="2.0.77"
 BASE_URL="${CINO_BASE_URL:-https://raw.githubusercontent.com/cino1406/cino-iptv-pro/main}"
 PACKAGE="enigma2-plugin-extensions-cinoiptvpro-atv-pli"
 IPK="${PACKAGE}_${VERSION}_all.ipk"
@@ -81,6 +81,53 @@ native_supported() {
     return 1
 }
 
+# Paketin ihtiyaç duyduğu sistem paketleri kurulmadan önce tamamlanır; böylece
+# dpkg yarım kalmış bir kurulum bırakmaz. Pillow her iki sürüm için, libcurl4
+# ve libssl1.0.2 yalnız CiNo Native motoru için gereklidir.
+any_deb_installed() {
+    for P in "$@"; do
+        deb_installed "$P" && return 0
+    done
+    return 1
+}
+
+apt_install_first() {
+    for P in "$@"; do
+        apt-get -y install "$P" >/dev/null 2>&1 && deb_installed "$P" && return 0
+    done
+    return 1
+}
+
+ensure_dreamos_prereqs() {
+    MISSING=""
+    any_deb_installed python-imaging python-pillow python-pil || MISSING="$MISSING pillow"
+    if [ "$CHOICE" = "native" ]; then
+        deb_installed libcurl4 || MISSING="$MISSING libcurl4"
+        deb_installed libssl1.0.2 || MISSING="$MISSING libssl1.0.2"
+    fi
+    [ -z "$MISSING" ] && return 0
+    echo "> Gerekli sistem paketleri kuruluyor:$MISSING"
+    apt-get update >/dev/null 2>&1
+    FAILED=""
+    for NEED in $MISSING; do
+        case "$NEED" in
+            pillow) apt_install_first python-imaging python-pillow python-pil ;;
+            *) apt_install_first "$NEED" ;;
+        esac
+        if [ $? -eq 0 ]; then
+            echo "  $NEED kuruldu."
+        else
+            FAILED="$FAILED $NEED"
+        fi
+    done
+    if [ -n "$FAILED" ]; then
+        echo "HATA: Şu sistem paketleri imaj deposundan kurulamadı:$FAILED"
+        echo "      İnternet bağlantısını ve imajın paket deposunu kontrol edip komutu yeniden çalıştırın."
+        return 1
+    fi
+    return 0
+}
+
 # ---------------------------------------------------------------- DreamOS
 if is_dreamos; then
     case "$CHOICE" in
@@ -121,6 +168,10 @@ if is_dreamos; then
     FREE_KB=$(df -k /tmp 2>/dev/null | awk 'NR==2 {print $4}')
     if [ -n "$FREE_KB" ] && [ "$FREE_KB" -lt 20000 ]; then
         echo "HATA: /tmp içinde yeterli boş alan yok (${FREE_KB} KB)."
+        exit 1
+    fi
+
+    if ! ensure_dreamos_prereqs; then
         exit 1
     fi
 
@@ -179,6 +230,28 @@ FREE_KB=$(df -k /tmp 2>/dev/null | awk 'NR==2 {print $4}')
 if [ -n "$FREE_KB" ] && [ "$FREE_KB" -lt 20000 ]; then
     echo "HATA: /tmp içinde yeterli boş alan yok (${FREE_KB} KB)."
     exit 1
+fi
+
+# Pillow (PIL) kapak, logo ve QR görselleri için gereklidir; yoksa imajın
+# deposundan kurulur. enigma2'nin Python sürümüne uygun paket seçilir.
+if command -v python3 >/dev/null 2>&1; then
+    PYBIN=python3; PIL_PACKAGES="python3-pillow"
+else
+    PYBIN=python; PIL_PACKAGES="python-pillow python-imaging"
+fi
+if ! $PYBIN -c 'from PIL import Image' >/dev/null 2>&1; then
+    echo "> Gerekli sistem paketi kuruluyor: Pillow"
+    opkg update >/dev/null 2>&1
+    for P in $PIL_PACKAGES; do
+        opkg install "$P" >/dev/null 2>&1 && break
+    done
+    if $PYBIN -c 'from PIL import Image' >/dev/null 2>&1; then
+        echo "  Pillow kuruldu."
+    else
+        echo "HATA: Pillow imaj deposundan kurulamadı."
+        echo "      İnternet bağlantısını ve imajın paket deposunu kontrol edip komutu yeniden çalıştırın."
+        exit 1
+    fi
 fi
 
 echo "> Paket indiriliyor..."
