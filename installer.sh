@@ -12,7 +12,7 @@
 
 VERSION="1.5.52"
 FHD_VERSION="3.0.42"
-NATIVE_VERSION="2.0.80"
+NATIVE_VERSION="2.0.81"
 BASE_URL="${CINO_BASE_URL:-https://raw.githubusercontent.com/cino1406/cino-iptv-pro/main}"
 PACKAGE="enigma2-plugin-extensions-cinoiptvpro-atv-pli"
 IPK="${PACKAGE}_${VERSION}_all.ipk"
