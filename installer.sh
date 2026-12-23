@@ -7,18 +7,21 @@
 # DreamOS'ta sürüm seçimi (komutun sonuna eklenir):
 #   ... | /bin/sh                -> FHD (native kuruluysa kaldırılıp FHD kurulur)
 #   ... | /bin/sh -s native      -> CiNo Native (yalnız Dreambox TWO, DreamOS 2.6)
+#   ... | /bin/sh -s atlas       -> Atlas (yalnız Dreambox TWO, DreamOS 2.6)
 #   ... | /bin/sh -s fhd         -> FHD
 # Ayarlar, bağlantılar ve lisans her geçişte korunur.
 
 VERSION="1.5.62"
 FHD_VERSION="3.0.70"
 NATIVE_VERSION="2.0.97"
+ATLAS_VERSION="3.0.73"
 BASE_URL="${CINO_BASE_URL:-https://raw.githubusercontent.com/cino1406/cino-iptv-pro/main}"
 PACKAGE="enigma2-plugin-extensions-cinoiptvpro-atv-pli"
 IPK="${PACKAGE}_${VERSION}_all.ipk"
 TMP_IPK="/tmp/${IPK}"
 FHD_PACKAGE="enigma2-plugin-extensions-cinoiptvprofhd"
 NATIVE_PACKAGE="enigma2-plugin-extensions-cinoiptvpro-native"
+ATLAS_PACKAGE="enigma2-plugin-extensions-cinoiptvproatlas"
 CHOICE=$(echo "${1:-}" | tr 'A-Z' 'a-z')
 
 download() {
@@ -71,7 +74,7 @@ deb_installed() {
     dpkg-query -W -f='${Status}' "$1" 2>/dev/null | grep -q "install ok installed"
 }
 
-# CiNo Native motoru yalnız Dreambox TWO (aarch64, enigma2 4.5.1) için derlendi.
+# CiNo Native ve Atlas motorları yalnız Dreambox TWO (aarch64, enigma2 4.5.1) için derlendi.
 native_supported() {
     [ "$(cat /proc/stb/info/model 2>/dev/null)" = "two" ] || return 1
     [ "$(uname -m 2>/dev/null)" = "aarch64" ] || return 1
@@ -83,7 +86,7 @@ native_supported() {
 
 # Paketin ihtiyaç duyduğu sistem paketleri kurulmadan önce tamamlanır; böylece
 # dpkg yarım kalmış bir kurulum bırakmaz. Pillow her iki sürüm için, libcurl4
-# ve libssl1.0.2 yalnız CiNo Native motoru için gereklidir.
+# ve libssl1.0.2 yalnız CiNo Native ve Atlas motorları için gereklidir.
 any_deb_installed() {
     for P in "$@"; do
         deb_installed "$P" && return 0
@@ -101,7 +104,7 @@ apt_install_first() {
 ensure_dreamos_prereqs() {
     MISSING=""
     any_deb_installed python-imaging python-pillow python-pil || MISSING="$MISSING pillow"
-    if [ "$CHOICE" = "native" ]; then
+    if [ "$CHOICE" = "native" ] || [ "$CHOICE" = "atlas" ]; then
         deb_installed libcurl4 || MISSING="$MISSING libcurl4"
         deb_installed libssl1.0.2 || MISSING="$MISSING libssl1.0.2"
     fi
@@ -131,23 +134,28 @@ ensure_dreamos_prereqs() {
 # ---------------------------------------------------------------- DreamOS
 if is_dreamos; then
     case "$CHOICE" in
-        ""|native|fhd) ;;
-        *) echo "HATA: Bilinmeyen seçenek '${1}'. Geçerli seçenekler: native, fhd"; exit 1 ;;
+        ""|native|atlas|fhd) ;;
+        *) echo "HATA: Bilinmeyen seçenek '${1}'. Geçerli seçenekler: native, atlas, fhd"; exit 1 ;;
     esac
-    # Seçeneksiz komut her zaman FHD kurar; native yalnız "-s native" ile.
+    # Seçeneksiz komut her zaman FHD kurar; native ve atlas yalnız seçenekle.
     [ -z "$CHOICE" ] && CHOICE=fhd
-    if [ "$CHOICE" = "native" ] && ! native_supported; then
-        echo "> UYARI: CiNo Native yalnız Dreambox TWO (DreamOS 2.6) içindir; FHD kurulacak."
+    if [ "$CHOICE" != "fhd" ] && ! native_supported; then
+        echo "> UYARI: CiNo Native ve Atlas yalnız Dreambox TWO (DreamOS 2.6) içindir; FHD kurulacak."
         CHOICE=fhd
     fi
     if [ "$CHOICE" = "native" ]; then
-        TARGET_PACKAGE="$NATIVE_PACKAGE"; OTHER_PACKAGE="$FHD_PACKAGE"
+        TARGET_PACKAGE="$NATIVE_PACKAGE"; OTHER_PACKAGES="$FHD_PACKAGE $ATLAS_PACKAGE"
         TARGET_VERSION="$NATIVE_VERSION"; TARGET_NAME="Native"; NEED_KB=60000
+    elif [ "$CHOICE" = "atlas" ]; then
+        TARGET_PACKAGE="$ATLAS_PACKAGE"; OTHER_PACKAGES="$FHD_PACKAGE $NATIVE_PACKAGE"
+        TARGET_VERSION="$ATLAS_VERSION"; TARGET_NAME="Atlas"; NEED_KB=60000
     else
-        TARGET_PACKAGE="$FHD_PACKAGE"; OTHER_PACKAGE="$NATIVE_PACKAGE"
+        TARGET_PACKAGE="$FHD_PACKAGE"; OTHER_PACKAGES="$NATIVE_PACKAGE $ATLAS_PACKAGE"
         TARGET_VERSION="$FHD_VERSION"; TARGET_NAME="FHD"; NEED_KB=40000
     fi
     DEB="${TARGET_PACKAGE}_${TARGET_VERSION}_all.deb"
+    # Atlas dosyasının adında büyük harf var; paket adı küçük harflidir.
+    [ "$CHOICE" = "atlas" ] && DEB="enigma2-plugin-extensions-cinoiptvproAtlas_${TARGET_VERSION}_all.deb"
 
     echo "=================================================="
     echo "  CiNo IPTV PRO ${TARGET_NAME} ${TARGET_VERSION} kurulumu (DreamOS)"
@@ -191,10 +199,12 @@ if is_dreamos; then
     fi
 
     # Diğer sürüm kuruluysa önce o kaldırılır; ayarlar /etc/enigma2'de kalır.
-    if deb_installed "$OTHER_PACKAGE"; then
-        echo "> Kurulu diğer sürüm kaldırılıyor (ayarlar ve bağlantılar korunur)..."
-        dpkg -r "$OTHER_PACKAGE" >/dev/null 2>&1
-    fi
+    for OTHER_PACKAGE in $OTHER_PACKAGES; do
+        if deb_installed "$OTHER_PACKAGE"; then
+            echo "> Kurulu diğer sürüm kaldırılıyor (ayarlar ve bağlantılar korunur)..."
+            dpkg -r "$OTHER_PACKAGE" >/dev/null 2>&1
+        fi
+    done
 
     echo "> Paket kuruluyor..."
     if ! dpkg_quiet -i /tmp/cinoiptvpro_kurulum.deb; then
