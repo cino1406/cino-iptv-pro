@@ -12,7 +12,7 @@
 # Ayarlar, bağlantılar ve lisans her geçişte korunur.
 
 VERSION="1.5.63"
-FHD_VERSION="3.0.73"
+FHD_VERSION="3.0.74"
 NATIVE_VERSION="2.0.104"
 ATLAS_VERSION="3.0.87"
 BASE_URL="${CINO_BASE_URL:-https://raw.githubusercontent.com/cino1406/cino-iptv-pro/main}"
