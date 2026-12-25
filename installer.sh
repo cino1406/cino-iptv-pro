@@ -12,9 +12,9 @@
 # Ayarlar, bağlantılar ve lisans her geçişte korunur.
 
 VERSION="1.5.73"
-FHD_VERSION="3.0.77"
+FHD_VERSION="3.0.78"
 NATIVE_VERSION="2.0.104"
-ATLAS_VERSION="3.0.89"
+ATLAS_VERSION="3.0.90"
 BASE_URL="${CINO_BASE_URL:-https://raw.githubusercontent.com/cino1406/cino-iptv-pro/main}"
 PACKAGE="enigma2-plugin-extensions-cinoiptvpro-atv-pli"
 IPK="${PACKAGE}_${VERSION}_all.ipk"
