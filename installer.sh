@@ -11,7 +11,7 @@
 #   ... | /bin/sh -s fhd         -> FHD
 # Ayarlar, bağlantılar ve lisans her geçişte korunur.
 
-VERSION="1.5.65"
+VERSION="1.5.66"
 FHD_VERSION="3.0.76"
 NATIVE_VERSION="2.0.104"
 ATLAS_VERSION="3.0.88"
